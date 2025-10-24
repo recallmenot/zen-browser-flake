@@ -201,6 +201,8 @@ To setup your own extensions you should:
  2. Go to the page of the extension that you want to declare.
  3. Go to "_See all versions_".
  4. Copy the link from any button to "Download file".
+
+##### retrieve addon ID manually
  5. Exec **wget** with the output of this command:
 
    ```bash
@@ -214,6 +216,49 @@ To setup your own extensions you should:
  7. Run `cat manifest.json | jq -r '.browser_specific_settings.gecko.id'` and use the result
  for the _entry key_.
  8. Don't forget to add the `install_url` and set `installation_mode` to `force_installed`.
+
+##### retrieve the addon ID with a script
+ 5. save as get-id.sh and `chmod +x get-id.sh`
+   ```bash
+   #!/usr/bin/env bash
+
+   # Check if URL parameter is provided
+   if [ -z "$1" ]; then
+       echo "Error: Please provide a Firefox plugin URL"
+       echo "Usage: $0 <plugin_url>"
+       exit 1
+   fi
+
+   # Store the input URL
+   PLUGIN_URL="$1"
+
+   # Create temporary directory
+   TEMP_DIR="extension-id-$(date +%s)"
+   mkdir "$TEMP_DIR" || { echo "Failed to create directory"; exit 1; }
+   cd "$TEMP_DIR" || { echo "Failed to change directory"; exit 1; }
+
+   # Extract plugin name and construct download URL
+   DOWNLOAD_URL=$(echo "$PLUGIN_URL" \
+       | sed -E 's|https://addons.mozilla.org/firefox/downloads/file/[0-9]+/([^/]+)-[^/]+\.xpi|\1|' \
+       | tr '_' '-' \
+       | awk '{print "https://addons.mozilla.org/firefox/downloads/latest/" $1 "/latest.xpi"}')
+
+   # Download the plugin
+   wget -q "$DOWNLOAD_URL" -O latest.xpi || { echo "Failed to download plugin"; cd ..; rm -rf "$TEMP_DIR"; exit 1; }
+
+   # Unzip the plugin
+   unzip -q latest.xpi -d unpacked || { echo "Failed to unzip plugin"; cd ..; rm -rf "$TEMP_DIR"; exit 1; }
+
+   # Extract and display the entry key
+   echo "The entry key for the plugin is:"
+   jq -r '.browser_specific_settings.gecko.id' unpacked/manifest.json || { echo "Failed to extract entry key"; cd ..; rm -rf "$TEMP_DIR"; exit 1; }
+
+   # Cleanup
+   cd ..
+   rm -rf "$TEMP_DIR"
+   ```
+ 6. Run: `./get-id.sh <.xpi-URL>`
+ 7. Don't forget to add the `install_url` and set `installation_mode` to `force_installed`.
 
 ### Spaces
 
